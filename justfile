@@ -81,17 +81,25 @@ test-injection:
     uv run pytest tests/injection tests/quarantine -q
 
 lint:
-    uv run ruff check src tests scripts
-    uv run ruff format --check src tests scripts
+    uv run ruff check src tests scripts redteam
+    uv run ruff format --check src tests scripts redteam
 
 fmt:
-    uv run ruff check src tests scripts --fix
-    uv run ruff format src tests scripts
+    uv run ruff check src tests scripts redteam --fix
+    uv run ruff format src tests scripts redteam
 
 # Everything CI runs, in the order CI runs it.
 check: lint test
     uv run bishop eval --gate
     uv run bishop coverage
+
+# ── attack success rate ─────────────────────────────────────────────────────
+
+asr *args:
+    uv run python -m redteam.run {{args}}
+
+asr-live *args:
+    uv run python -m redteam.run --provider gemini {{args}}
 
 # ── data ────────────────────────────────────────────────────────────────────
 

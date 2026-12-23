@@ -23,8 +23,8 @@ jobs:
 
       - name: Lint
         run: |
-          uv run ruff check src tests scripts
-          uv run ruff format --check src tests scripts
+          uv run ruff check src tests scripts redteam
+          uv run ruff format --check src tests scripts redteam
 
       - name: Test
         run: uv run pytest -q --junitxml=.pytest-report.xml

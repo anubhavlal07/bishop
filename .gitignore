@@ -32,6 +32,8 @@ eval/results/*.json
 # money and twelve minutes to reproduce, and the README quotes it. A dated file
 # nobody can overwrite is what makes the quote checkable.
 !eval/results/live-*.json
+!eval/results/asr-live-*.json
+eval/asr-cache/
 
 # ─── Python ──────────────────────────────────────────────────────────────────
 __pycache__/
