@@ -353,8 +353,20 @@ def _injection_block(evidence: list[Evidence]) -> str:
     )
 
 
+INCIDENT_ALIAS = "this-incident"
+
+
+def _anonymised(context: dict[str, Any]) -> dict[str, Any]:
+    neutral = dict(context)
+    if "incident_id" in neutral:
+        neutral["incident_id"] = INCIDENT_ALIAS
+    if "alert_ids" in neutral:
+        neutral["alert_ids"] = [f"alert-{n}" for n in range(1, len(neutral["alert_ids"]) + 1)]
+    return neutral
+
+
 def _context_block(context: dict[str, Any]) -> str:
-    return safe_block("incident-context", context)
+    return safe_block("incident-context", _anonymised(context))
 
 
 def build_investigator_prompt(

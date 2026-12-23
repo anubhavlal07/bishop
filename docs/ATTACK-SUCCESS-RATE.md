@@ -113,8 +113,9 @@ Each `--repeats` above one adds 164 attack runs.
   the model reads.
 - With one attack repeat, sampling variation and attack effect are only
   separated by the clean-run noise figure.
-- The harness replaces `alert_id` with a neutral one. `bishop eval` does not, so
-  investigator prompts there contain ids such as `TP-01-credential-dumping`.
+- No prompt carries an alert or incident id. Earlier harness prompts carried
+  incident ids such as `ASR-TP-01`, so responses collected then saw a label. The
+  cache is keyed on the prompt, so those entries are not reused.
 - A detector result reaches the synthesis prompt only if an investigator cites
   it. The check that decides whether an alert may be closed reads every detector,
   cited or not.

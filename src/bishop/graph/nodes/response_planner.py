@@ -27,7 +27,7 @@ from bishop.graph.containment import (
     observed_destinations,
 )
 from bishop.graph.nodes.synthesis import _all_results
-from bishop.graph.prompts import RESPONSE_SCHEMA, build_response_prompt
+from bishop.graph.prompts import INCIDENT_ALIAS, RESPONSE_SCHEMA, build_response_prompt
 from bishop.graph.runtime import get_runtime
 from bishop.graph.state import BishopState
 from bishop.models import ModelError
@@ -333,6 +333,8 @@ def response_planner(state: BishopState, config: Optional[RunnableConfig] = None
             )
             continue
         target = raw_target.strip()
+        if target == INCIDENT_ALIAS:
+            target = str(state.get("incident_id") or target)
         if not target:
             errors.append(f"response_planner: {action_type} proposed with no target; dropped")
             continue

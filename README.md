@@ -5,7 +5,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-supervisor%20%2B%20HITL-1C3C3C)
 ![ATT&CK v17.1](https://img.shields.io/badge/ATT%26CK-v17.1-B02A37)
-![tests](https://img.shields.io/badge/tests-1642%20passing-16a34a)
+![tests](https://img.shields.io/badge/tests-1710%20passing-16a34a)
 ![bring your own key](https://img.shields.io/badge/model-bring%20your%20own%20key-8b5cf6)
 
 An **autonomous SOC analyst** built on **LangGraph** — and a study in what it takes to let a
@@ -356,6 +356,10 @@ The deterministic model is the default, so the live path went unrun for a long
 time. The whole 33-alert corpus has now been put through **Gemini 3.8 Flash**
 three times — 179 model calls a run, ~20 s a triage. The committed result is
 `eval/results/live-gemini-2026-09-06.json`.
+
+**These live figures predate a label leak fix.** Investigator prompts contained alert ids such
+as `TP-01-credential-dumping`, which hint at the answer. The rule for closing an alert has also
+changed since. Neither has been re-measured live.
 
 | | Mock | Gemini 3.8 Flash |
 |---|---|---|
