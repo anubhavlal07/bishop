@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from bishop.detectors import registry
+from bishop.detectors.catalogues import PRESENCE_ONLY_TELLS
 from bishop.detectors.context import proxies_execution
 from bishop.schema.alert import Alert, Severity
 from bishop.schema.evidence import DetectorResult, Evidence
@@ -14,7 +15,6 @@ WEAK_BELOW = 0.45
 INJECTION_SUSPICION = 0.5
 
 _IDENTITY_OF_BINARY = frozenset({"masquerading", "suspicious_execution_path"})
-_WEAK_BEHAVIOUR = frozenset({"encoded_command"})
 _URL = re.compile(r"""(?:https?|ftp)://[^\s"'<>|&;,)]+""", re.IGNORECASE)
 _ARGUMENT = re.compile(r""""[^"]*"|\S+""")
 _TASK_NAME = re.compile(r"""/tn\s+"?([^"\s]+)""")
@@ -59,6 +59,14 @@ def _approved_task(finding: dict[str, Any], grant: dict[str, Any]) -> bool:
         name == grant.get("change")
         and _within(target, grant.get("trusted_targets") or [])
         and not proxies_execution(target.lower())
+    )
+
+
+def _presence_only(finding: dict[str, Any]) -> bool:
+    return (
+        not finding.get("decoded")
+        and not finding.get("invisible_characters")
+        and set(finding.get("tells") or []) <= PRESENCE_ONLY_TELLS
     )
 
 
@@ -133,8 +141,8 @@ class _Context:
         findings = result.facts.get("findings") or []
         if name in _IDENTITY_OF_BINARY:
             return self._all_signed(findings)
-        if name in _WEAK_BEHAVIOUR and result.score < WEAK_BELOW:
-            return self._all_signed(findings)
+        if name == "encoded_command" and result.score < WEAK_BELOW:
+            return self._all_signed(findings) and all(map(_presence_only, findings))
         if name == "lolbin_abuse":
             return bool(findings) and all(self._explains_lolbin(f) for f in findings)
         residual = self._without_explained(alert)

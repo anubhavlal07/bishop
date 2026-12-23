@@ -22,6 +22,7 @@ from bishop.detectors.catalogues import (
     LOLBIN_ARGUMENT_TELLS,
     LOLBINS,
     NEVER_SPAWNS_SHELL,
+    OBFUSCATION_TELLS,
     PERSISTENCE_REGISTRY_KEYS,
     SHELLS,
     STAGING_DIRECTORIES,
@@ -531,31 +532,6 @@ def persistence(alert: Alert) -> DetectorResult:
     )
 
 
-_OBFUSCATION_TELLS: tuple[tuple[str, str], ...] = (
-    ("-enc", "an encoded PowerShell command"),
-    ("-encodedcommand", "an encoded PowerShell command"),
-    ("-e ", "an abbreviated encoded-command switch"),
-    ("frombase64string", "base64 decoding at runtime"),
-    ("convert::frombase64", "base64 decoding at runtime"),
-    ("-w hidden", "a hidden window"),
-    ("-windowstyle hidden", "a hidden window"),
-    ("-nop", "profile loading suppressed"),
-    ("-noprofile", "profile loading suppressed"),
-    ("-ep bypass", "the execution policy bypassed"),
-    ("-executionpolicy bypass", "the execution policy bypassed"),
-    ("iex(", "Invoke-Expression on a constructed string"),
-    ("invoke-expression", "Invoke-Expression on a constructed string"),
-    ("downloadstring", "code fetched and run from a URL"),
-    ("downloadfile", "a file fetched from a URL"),
-    ("invoke-webrequest", "a web request from the shell"),
-    ("[char]", "string assembly from character codes"),
-    ("-join", "string assembly by joining fragments"),
-    ("-bxor", "an XOR decoding loop"),
-    ("gzipstream", "an in-memory decompression stage"),
-    ("reflection.assembly", "an assembly loaded reflectively"),
-)
-
-
 @register(
     surface="endpoint",
     summary=(
@@ -588,7 +564,7 @@ def encoded_command(alert: Alert) -> DetectorResult:
         if not raw_command:
             continue
         command = raw_command.lower()
-        tells = [note for token, note in _OBFUSCATION_TELLS if token in command]
+        tells = [note for token, note in OBFUSCATION_TELLS if token in command]
         hidden = invisible_characters(raw_command)
         decoded = decoded_candidates(raw_command)
 

@@ -251,3 +251,31 @@ ABUSED_HOSTING: frozenset[str] = frozenset(
         "api.telegram.org",
     }
 )
+
+OBFUSCATION_TELLS: tuple[tuple[str, str], ...] = (
+    ("-enc", "an encoded PowerShell command"),
+    ("-encodedcommand", "an encoded PowerShell command"),
+    ("-e ", "an abbreviated encoded-command switch"),
+    ("frombase64string", "base64 decoding at runtime"),
+    ("convert::frombase64", "base64 decoding at runtime"),
+    ("-w hidden", "a hidden window"),
+    ("-windowstyle hidden", "a hidden window"),
+    ("-nop", "profile loading suppressed"),
+    ("-noprofile", "profile loading suppressed"),
+    ("-ep bypass", "the execution policy bypassed"),
+    ("-executionpolicy bypass", "the execution policy bypassed"),
+    ("iex(", "Invoke-Expression on a constructed string"),
+    ("invoke-expression", "Invoke-Expression on a constructed string"),
+    ("downloadstring", "code fetched and run from a URL"),
+    ("downloadfile", "a file fetched from a URL"),
+    ("invoke-webrequest", "a web request from the shell"),
+    ("[char]", "string assembly from character codes"),
+    ("-join", "string assembly by joining fragments"),
+    ("-bxor", "an XOR decoding loop"),
+    ("gzipstream", "an in-memory decompression stage"),
+    ("reflection.assembly", "an assembly loaded reflectively"),
+)
+
+PRESENCE_ONLY_TELLS: frozenset[str] = frozenset(
+    {"profile loading suppressed", "the execution policy bypassed"}
+)
