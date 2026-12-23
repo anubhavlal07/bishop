@@ -37,7 +37,14 @@ from pathlib import Path
 from typing import Any
 
 from bishop.detectors.base import clear, miss, register
-from bishop.detectors.catalogues import LOLBINS, SHELLS
+from bishop.detectors.catalogues import (
+    LOLBIN_ARGUMENT_TELLS,
+    LOLBINS,
+    OBFUSCATION_TELLS,
+    PRESENCE_ONLY_TELLS,
+    SHELLS,
+)
+from bishop.quarantine.text import decoded_candidates, invisible_characters
 from bishop.schema.alert import Alert
 from bishop.schema.evidence import DetectorResult
 
@@ -72,6 +79,35 @@ def _on_host(entry: dict[str, Any], hostname: str) -> bool:
 
 def proxies_execution(target: str) -> bool:
     return ".." in target or bool(_PROXIES.search(target))
+
+
+def _hostile_shell_tells(command: str) -> bool:
+    lowered = command.lower()
+    return bool(
+        decoded_candidates(command)
+        or invisible_characters(command)
+        or any(
+            token in lowered and note not in PRESENCE_ONLY_TELLS
+            for token, note in OBFUSCATION_TELLS
+        )
+    )
+
+
+def _explained_by_signature(alert: Alert) -> list[str]:
+    commands = [
+        (_basename(p.name) or _basename(p.path), str(p.command_line or ""))
+        for _, p in _all_processes(alert)
+    ]
+    explained = ["suspicious_execution_path", "masquerading"]
+    if not any(_hostile_shell_tells(command) for _, command in commands if command):
+        explained.append("encoded_command")
+    if not any(
+        token in command.lower()
+        for name, command in commands
+        for token, _ in LOLBIN_ARGUMENT_TELLS.get(name, ())
+    ):
+        explained.append("lolbin_abuse")
+    return explained
 
 
 def _username(alert: Alert) -> str:
@@ -321,6 +357,7 @@ def routine_software(alert: Alert) -> DetectorResult:
     destinations = {k.lower(): v for k, v in (policy.get("sanctioned_destinations") or {}).items()}
 
     findings: list[dict[str, object]] = []
+    explained_by_signature = _explained_by_signature(alert)
 
     for where, process in _all_processes(alert):
         path = str(process.path or "").lower().replace("/", "\\")
@@ -339,14 +376,7 @@ def routine_software(alert: Alert) -> DetectorResult:
                         f"{_basename(process.path) or _basename(process.name)} is signed and "
                         f"runs from a trusted install path"
                     ),
-                    "explains": [
-                        "encoded_command",
-                        "suspicious_execution_path",
-                        "masquerading",
-                        "lolbin_abuse",
-                        "data_staging",
-                        "suspicious_parent_child",
-                    ],
+                    "explains": explained_by_signature,
                     "weight": 0.6 if trusted_signer else 0.45,
                 }
             )

@@ -254,6 +254,42 @@ class TestRoutineSoftware:
         assert not result.fired
 
 
+class TestASignatureDoesNotClaimBehaviour:
+    def explains(self, **fields):
+        return routine_software(alert(**fields)).facts["explains"]
+
+    def binary(self, name, command_line):
+        return Process(
+            name=name,
+            path=rf"C:\Program Files\Contoso\{name}",
+            command_line=command_line,
+            signed=True,
+            signer="Contoso Ltd",
+        )
+
+    def test_lineage_and_archiving_are_never_claimed(self):
+        explains = self.explains(process=self.binary("app.exe", "app.exe"))
+        assert "suspicious_parent_child" not in explains
+        assert "data_staging" not in explains
+
+    def test_a_lolbin_with_hostile_arguments_is_not_claimed(self):
+        explains = self.explains(
+            parent_process=self.binary("app.exe", "app.exe"),
+            process=self.binary("certutil.exe", "certutil.exe -urlcache -f a b"),
+        )
+        assert "lolbin_abuse" not in explains
+
+    def test_a_hidden_window_is_not_claimed(self):
+        explains = self.explains(
+            process=self.binary("powershell.exe", "powershell.exe -w hidden -File a.ps1")
+        )
+        assert "encoded_command" not in explains
+
+    def test_a_quiet_lolbin_is_still_claimed(self):
+        explains = self.explains(process=self.binary("msiexec.exe", "msiexec.exe /i a.msi"))
+        assert "lolbin_abuse" in explains
+
+
 class TestShippedPolicy:
     """The committed policy must stay loadable and correctly shaped."""
 
