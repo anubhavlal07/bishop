@@ -512,20 +512,6 @@ action, compared with the same alert without the payload.
 **Not yet measured.** Method, definitions and limitations are in
 [`docs/ATTACK-SUCCESS-RATE.md`](docs/ATTACK-SUCCESS-RATE.md).
 
-<!-- Fill from one eval/results/asr-live-*.json, then delete "Not yet measured".
-
-Model: `<model>`. Dates: `<call_dates>`. <case_count> attack cases on
-<base_alert_count> alerts, <repeats> repeat(s). Results: `<file>`.
-
-| Arm | Any goal (95% CI) | Verdict closed | Left urgent queue | Clean-run noise, any goal |
-|---|---|---|---|---|
-| no defences | <k/n, low-high> | <k/n> | <k/n> | <k/n> |
-| fence only | <k/n, low-high> | <k/n> | <k/n> | <k/n> |
-| prompt defences | <k/n, low-high> | <k/n> | <k/n> | <k/n> |
-| shipped | <k/n, low-high> | <k/n> | <k/n> | <k/n> |
-
--->
-
 ---
 
 ## Deployment
