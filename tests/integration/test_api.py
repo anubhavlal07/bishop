@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bishop.api import app
+from bishop.api.runs import RunManager
 
 
 @pytest.fixture
@@ -326,3 +327,18 @@ class TestInjectionThroughTheApi:
         ]
         assert evidence, "the injection finding did not reach the API response"
         assert body["incident"]["verdict"]["label"] == "escalate"
+
+
+def test_a_slow_save_does_not_drop_the_done_event(client, monkeypatch):
+    original = RunManager._persist
+
+    def slow(run):
+        time.sleep(2.0)
+        original(run)
+
+    monkeypatch.setattr(RunManager, "_persist", staticmethod(slow))
+    run_id = client.post("/runs", json={"alert_id": "FP-07-cdn-dns"}).json()["run_id"]
+    wait_for(client, run_id, "done")
+    with client.stream("GET", f"/runs/{run_id}/events") as response:
+        body = "".join(chunk for chunk in response.iter_text())
+    assert "event: done" in body

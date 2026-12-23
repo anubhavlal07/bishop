@@ -245,7 +245,6 @@ class RunManager:
                 run.approval_request = interrupts[0].value
                 run.push({"kind": "awaiting_approval", "request": run.approval_request})
             else:
-                run.status = "done"
                 self._persist(run)
                 verdict = result.get("verdict")
                 run.push(
@@ -255,6 +254,7 @@ class RunManager:
                         "confidence": verdict.confidence if verdict else None,
                     }
                 )
+                run.status = "done"
                 run._done.set()
         except Exception as exc:
             run.status = "failed"
