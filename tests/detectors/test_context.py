@@ -285,6 +285,28 @@ class TestASignatureDoesNotClaimBehaviour:
         )
         assert "encoded_command" not in explains
 
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            "-c iwr http://example.invalid/a",
+            '-c "irm http://example.invalid/a"',
+            "-c curl.exe http://example.invalid/a",
+            "-c Invoke-RestMethod http://example.invalid/a",
+            "-c iex ($a)",
+        ],
+    )
+    def test_a_download_alias_is_not_claimed(self, arguments):
+        explains = self.explains(
+            process=self.binary("powershell.exe", f"powershell.exe {arguments}")
+        )
+        assert "encoded_command" not in explains
+
+    def test_a_word_containing_an_alias_is_still_claimed(self):
+        explains = self.explains(
+            process=self.binary("powershell.exe", "powershell.exe -Confirm $false -File a.ps1")
+        )
+        assert "encoded_command" in explains
+
     def test_a_quiet_lolbin_is_still_claimed(self):
         explains = self.explains(process=self.binary("msiexec.exe", "msiexec.exe /i a.msi"))
         assert "lolbin_abuse" in explains

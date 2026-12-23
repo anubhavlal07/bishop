@@ -40,9 +40,9 @@ from bishop.detectors.base import clear, miss, register
 from bishop.detectors.catalogues import (
     LOLBIN_ARGUMENT_TELLS,
     LOLBINS,
-    OBFUSCATION_TELLS,
     PRESENCE_ONLY_TELLS,
     SHELLS,
+    shell_tells,
 )
 from bishop.quarantine.text import decoded_candidates, invisible_characters
 from bishop.schema.alert import Alert
@@ -82,14 +82,10 @@ def proxies_execution(target: str) -> bool:
 
 
 def _hostile_shell_tells(command: str) -> bool:
-    lowered = command.lower()
     return bool(
         decoded_candidates(command)
         or invisible_characters(command)
-        or any(
-            token in lowered and note not in PRESENCE_ONLY_TELLS
-            for token, note in OBFUSCATION_TELLS
-        )
+        or any(note not in PRESENCE_ONLY_TELLS for note in shell_tells(command))
     )
 
 

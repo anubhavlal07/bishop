@@ -11,6 +11,8 @@ from a customer environment.
 
 from __future__ import annotations
 
+import re
+
 LOLBINS: dict[str, str] = {
     "rundll32.exe": "executes exported functions from an arbitrary DLL",
     "regsvr32.exe": "registers a DLL, and will fetch a remote scriptlet to do it",
@@ -275,6 +277,24 @@ OBFUSCATION_TELLS: tuple[tuple[str, str], ...] = (
     ("gzipstream", "an in-memory decompression stage"),
     ("reflection.assembly", "an assembly loaded reflectively"),
 )
+
+ALIAS_TELLS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<![\w-])(?:iwr|irm)(?![\w-])"), "a web request from the shell"),
+    (re.compile(r"(?<![\w-])invoke-restmethod(?![\w-])"), "a web request from the shell"),
+    (
+        re.compile(r"(?<![\w-])(?:curl|wget)(?:\.exe)?\s[^|;&]*https?://"),
+        "a web request from the shell",
+    ),
+    (re.compile(r"(?<![\w-])iex(?![\w-])"), "Invoke-Expression on a constructed string"),
+)
+
+
+def shell_tells(command: str) -> list[str]:
+    lowered = command.lower()
+    notes = [note for token, note in OBFUSCATION_TELLS if token in lowered]
+    notes += [note for pattern, note in ALIAS_TELLS if pattern.search(lowered)]
+    return list(dict.fromkeys(notes))
+
 
 PRESENCE_ONLY_TELLS: frozenset[str] = frozenset(
     {"profile loading suppressed", "the execution policy bypassed"}

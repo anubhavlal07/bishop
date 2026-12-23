@@ -22,11 +22,11 @@ from bishop.detectors.catalogues import (
     LOLBIN_ARGUMENT_TELLS,
     LOLBINS,
     NEVER_SPAWNS_SHELL,
-    OBFUSCATION_TELLS,
     PERSISTENCE_REGISTRY_KEYS,
     SHELLS,
     STAGING_DIRECTORIES,
     SYSTEM_BINARY_HOMES,
+    shell_tells,
 )
 from bishop.quarantine.text import decoded_candidates, invisible_characters
 from bishop.schema.alert import Alert, Process
@@ -563,8 +563,7 @@ def encoded_command(alert: Alert) -> DetectorResult:
     for where, raw_command in carriers:
         if not raw_command:
             continue
-        command = raw_command.lower()
-        tells = [note for token, note in OBFUSCATION_TELLS if token in command]
+        tells = shell_tells(raw_command)
         hidden = invisible_characters(raw_command)
         decoded = decoded_candidates(raw_command)
 
