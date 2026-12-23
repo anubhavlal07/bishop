@@ -31,6 +31,7 @@ rather than against claims made in the payload.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -58,8 +59,19 @@ def _basename(value: object) -> str:
     return str(value).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].strip().lower()
 
 
-def _proxies_execution(target: str) -> bool:
-    return ".." in target or any(name in target for name in (*LOLBINS, *SHELLS))
+_PROXIES = re.compile(
+    r"(?<![\w-])(?:"
+    + "|".join(sorted(re.escape(name.removesuffix(".exe")) for name in {*LOLBINS, *SHELLS}))
+    + r")(?![\w-])"
+)
+
+
+def _on_host(entry: dict[str, Any], hostname: str) -> bool:
+    return any(hostname.startswith(str(p).upper()) for p in entry.get("hosts") or [])
+
+
+def proxies_execution(target: str) -> bool:
+    return ".." in target or bool(_PROXIES.search(target))
 
 
 def _username(alert: Alert) -> str:
@@ -165,7 +177,7 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "note": str(entry.get("note") or ""),
                     "authorised_by": str(entry.get("authorised_by") or "unknown"),
                     "matched_on": "ip" if in_range else "hostname",
-                    "covers": list(entry.get("covers") or []),
+                    "covers": list(entry.get("covers") or []) if in_range and named else [],
                     "weight": 0.8,
                 }
             )
@@ -193,7 +205,9 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "note": note,
                     "granted_privilege": granted,
                     "observed_privilege": observed,
-                    "covers": list(entry.get("covers") or []),
+                    "covers": list(entry.get("covers") or []) if _on_host(entry, hostname) else [],
+                    "groups": list(entry.get("groups") or []),
+                    "archive_destinations": list(entry.get("archive_destinations") or []),
                     "weight": 0.6 if kind == "automation_account" else 0.55,
                 }
             )
@@ -218,7 +232,11 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "change": name,
                     "note": str(windows[name].get("note") or ""),
                     "approved_by": str(windows[name].get("approved_by") or "unknown"),
-                    "covers": list(windows[name].get("covers") or []),
+                    "covers": list(windows[name].get("covers") or [])
+                    if _on_host(windows[name], hostname)
+                    and username in (windows[name].get("accounts") or [])
+                    else [],
+                    "trusted_targets": list(policy.get("trusted_install_paths") or []),
                     "weight": 0.75,
                 }
             )
@@ -346,7 +364,7 @@ def routine_software(alert: Alert) -> DetectorResult:
         if (
             cleaned
             and any(cleaned.startswith(p.replace("/", "\\")) for p in paths)
-            and not _proxies_execution(cleaned)
+            and not proxies_execution(cleaned)
         ):
             findings.append(
                 {

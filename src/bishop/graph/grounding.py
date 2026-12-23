@@ -6,15 +6,72 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from bishop.detectors import registry
+from bishop.detectors.context import proxies_execution
 from bishop.schema.alert import Alert
 from bishop.schema.evidence import DetectorResult
 
 WEAK_BELOW = 0.45
-ANY_DETECTOR = "*"
 
 _IDENTITY_OF_BINARY = frozenset({"masquerading", "suspicious_execution_path"})
-_WEAK_BEHAVIOUR = frozenset({"encoded_command", "data_staging"})
+_WEAK_BEHAVIOUR = frozenset({"encoded_command"})
 _URL = re.compile(r"""(?:https?|ftp)://[^\s"'<>|&;,)]+""", re.IGNORECASE)
+_ARGUMENT = re.compile(r""""[^"]*"|\S+""")
+_TASK_NAME = re.compile(r"""/tn\s+"?([^"\s]+)""")
+_TASK_TARGET = re.compile(r"""/tr\s+"?(.+)""")
+_ARCHIVERS = frozenset({"7z.exe", "7za.exe", "rar.exe"})
+
+
+def _within(path: str, roots: Sequence[str]) -> bool:
+    cleaned = path.strip().strip('"').lower().replace("/", "\\")
+    return ".." not in cleaned and any(cleaned.startswith(str(r).lower()) for r in roots)
+
+
+def _backup_archive(finding: dict[str, Any], grant: dict[str, Any]) -> bool:
+    if finding.get("staging_directories") or finding.get("password_protected"):
+        return False
+    roots = grant.get("archive_destinations") or []
+    if finding.get("kind") == "archive_written":
+        return _within(str(finding.get("path") or ""), roots)
+    command = str(finding.get("command_line") or "")
+    arguments = _ARGUMENT.findall(command)
+    if finding.get("tool") not in _ARCHIVERS or any(c in command for c in "&|;"):
+        return False
+    if len(arguments) < 3 or arguments[1].lower() not in {"a", "u"}:
+        return False
+    output = next((a for a in arguments[2:] if not a.startswith("-")), "")
+    return _within(output, roots)
+
+
+def _approved_task(finding: dict[str, Any], grant: dict[str, Any]) -> bool:
+    if finding.get("kind") != "scheduled_task":
+        return False
+    action = str(finding.get("action") or "")
+    name = finding.get("name")
+    target = action
+    if not name:
+        named = _TASK_NAME.search(action)
+        launched = _TASK_TARGET.search(action)
+        if not named or not launched:
+            return False
+        name, target = named[1], launched[1]
+    return (
+        name == grant.get("change")
+        and _within(target, grant.get("trusted_targets") or [])
+        and not proxies_execution(target.lower())
+    )
+
+
+def _group_add(finding: dict[str, Any], grant: dict[str, Any]) -> bool:
+    return finding.get("kind") == "privileged_group_add" and str(
+        finding.get("group") or ""
+    ).lower() in (grant.get("groups") or [])
+
+
+_LIMITS = {
+    "account_manipulation": ("observations", _group_add),
+    "data_staging": ("findings", _backup_archive),
+    "persistence": ("findings", _approved_task),
+}
 
 
 def uncovered_detectors(alerts: Sequence[Alert]) -> list[str]:
@@ -31,11 +88,10 @@ def uncovered_detectors(alerts: Sequence[Alert]) -> list[str]:
 
 class _Context:
     def __init__(self, mitigations: list[DetectorResult]) -> None:
-        self.authorised: set[str] = set()
         findings: list[dict[str, Any]] = []
         for result in mitigations:
-            self.authorised.update(result.facts.get("covers") or [])
             findings.extend(result.facts.get("findings") or [])
+        self.grants = [f for f in findings if f.get("covers")]
 
         def of(kind: str, field: str) -> set[str]:
             return {str(f[field]) for f in findings if f.get("kind") == kind and f.get(field)}
@@ -47,7 +103,7 @@ class _Context:
 
     def covers(self, alert: Alert, result: DetectorResult) -> bool:
         name = result.detector
-        if self.authorised & {name, ANY_DETECTOR}:
+        if self._authorised(result):
             return True
         findings = result.facts.get("findings") or []
         if name in _IDENTITY_OF_BINARY:
@@ -58,6 +114,14 @@ class _Context:
             return bool(findings) and all(self._explains_lolbin(f) for f in findings)
         residual = self._without_explained(alert)
         return residual is not alert and not registry()[name].fn(residual).fired
+
+    def _authorised(self, result: DetectorResult) -> bool:
+        grants = [g for g in self.grants if result.detector in g["covers"]]
+        if not grants or result.detector not in _LIMITS:
+            return bool(grants)
+        key, within = _LIMITS[result.detector]
+        elements = result.facts.get(key) or []
+        return bool(elements) and all(any(within(e, g) for g in grants) for e in elements)
 
     def _all_signed(self, findings: list[dict[str, Any]]) -> bool:
         return bool(findings) and all(f.get("where") in self.signed for f in findings)

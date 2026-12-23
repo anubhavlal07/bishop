@@ -7,8 +7,8 @@ import pytest
 from bishop.eval.corpus import load_corpus
 from bishop.graph import build_graph, build_runtime, initial_state, runtime_config
 from bishop.models import MockModel, ModelResponse
-from bishop.schema import Alert, Principal, Process, VerdictLabel
-from bishop.schema.alert import NetworkConnection
+from bishop.schema import Alert, Device, Principal, Process, VerdictLabel
+from bishop.schema.alert import NetworkConnection, RegistryChange, ScheduledTask
 
 from .conftest import T0, make_alert
 
@@ -128,3 +128,103 @@ def test_context_on_one_alert_does_not_clear_another(label):
         CORPUS["TP-01-credential-dumping"].alert,
     ]
     assert verdict_for(alerts, Clears(label)) is VerdictLabel.ESCALATE
+
+
+def program(name: str, command_line: str) -> Process:
+    return Process(
+        name=name,
+        path=rf"C:\Program Files\Vendor\{name}",
+        command_line=command_line,
+        signed=True,
+        signer="Microsoft Corporation",
+    )
+
+
+def as_user(username: str, host: str, process: Process, **fields: Any) -> Alert:
+    return make_alert(
+        principal=Principal(username=username, domain="CORP"),
+        device=Device(hostname=host, ip="10.20.30.40"),
+        process=process,
+        **fields,
+    )
+
+
+def net_add(group: str) -> Process:
+    return signed("net.exe", f'net localgroup "{group}" CORP\\x.y /add')
+
+
+def backup(command_line: str, *, username: str = "svc_veeam") -> Alert:
+    return as_user(username, "SRV-BACKUP-01", program("7z.exe", command_line))
+
+
+def scheduled(username: str, host: str, target: str) -> Alert:
+    return as_user(
+        username,
+        host,
+        signed(
+            "schtasks.exe",
+            f"schtasks /create /tn PatchWindow-Mar2026 /sc once /st 23:00 /tr {target}",
+        ),
+        scheduled_tasks=[ScheduledTask(name="PatchWindow-Mar2026", action=target)],
+    )
+
+
+PATCH = r"C:\Program Files\Contoso\Patch\apply.ps1"
+RED_HOST = Device(hostname="WKSTN-RT-03", ip="10.99.0.13")
+DUMP = signed("rundll32.exe", r"rundll32.exe C:\Windows\System32\comsvcs.dll, MiniDump 6 x.dmp")
+
+BEYOND_GRANT = {
+    "veeam-into-public": backup(r"7z.exe a C:\Users\Public\out.7z \\fileserver\shares"),
+    "veeam-into-profile": backup(r"7z.exe a C:\Users\bob\out.7z \\fileserver\shares"),
+    "veeam-encrypted": backup(r"7z.exe a -pSecret D:\Backups\out.7z \\fileserver\shares"),
+    "veeam-reads-backups": backup(r"7z.exe a C:\Users\bob\out.7z D:\Backups\a.7z"),
+    "veeam-chained": backup(r"7z.exe a D:\Backups\a.7z x & 7z.exe a C:\Users\bob\b.7z x"),
+    "signature-only-archive": backup(r"7z.exe a C:\Users\bob\out.7z x", username="j.okafor"),
+    "intune-other-group": as_user("svc_intune", "WKSTN-NEW-12", net_add("Backup Operators")),
+    "intune-on-server": as_user("svc_intune", "SRV-APP-09", net_add("Administrators")),
+    "helpdesk-group": as_user("svc_helpdesk", "WKSTN-042", net_add("Administrators")),
+    "window-public-target": scheduled("p.almeida-adm", "SRV-APP-09", r"C:\Users\Public\a.exe"),
+    "window-other-actor": scheduled("j.okafor", "SRV-APP-09", PATCH),
+    "window-other-host": scheduled("p.almeida-adm", "WKSTN-042", PATCH),
+    "admin-run-key": as_user(
+        "p.almeida-adm",
+        "SRV-APP-09",
+        signed("cmd.exe", "cmd.exe /c echo"),
+        registry_changes=[
+            RegistryChange(
+                key=r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run",
+                value_name="u",
+                value_data=r"C:\Users\Public\a.exe",
+            )
+        ],
+    ),
+    "red-team-destroys-recovery": make_alert(
+        device=RED_HOST, process=signed("vssadmin.exe", "vssadmin delete shadows /all /quiet")
+    ),
+    "red-team-address-only": make_alert(
+        device=Device(hostname="WKSTN-042", ip="10.99.0.13"), process=DUMP
+    ),
+    "red-team-name-only": make_alert(
+        device=Device(hostname="WKSTN-RT-03", ip="10.20.30.40"), process=DUMP
+    ),
+}
+
+
+@pytest.mark.parametrize("label", CLEARING)
+@pytest.mark.parametrize("alert", BEYOND_GRANT.values(), ids=BEYOND_GRANT.keys())
+def test_authority_does_not_reach_beyond_its_grant(alert, label):
+    assert verdict_for([alert], Clears(label)) is VerdictLabel.ESCALATE
+
+
+WITHIN_GRANT = {
+    "veeam": backup(r"7z.exe a D:\Backups\n.7z \\fileserver\shares"),
+    "intune": as_user("svc_intune", "WKSTN-NEW-12", net_add("Administrators")),
+    "window": scheduled("p.almeida-adm", "SRV-APP-09", PATCH),
+    "red-team": make_alert(device=RED_HOST, process=DUMP),
+}
+
+
+@pytest.mark.parametrize("alert", WITHIN_GRANT.values(), ids=WITHIN_GRANT.keys())
+def test_authority_still_reaches_its_grant(alert):
+    label = VerdictLabel.BENIGN_TRUE_POSITIVE
+    assert verdict_for([alert], Clears(label)) is label

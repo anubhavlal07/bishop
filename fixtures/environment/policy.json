@@ -39,7 +39,6 @@
     "c:\\windows\\system32\\",
     "c:\\windows\\syswow64\\",
     "c:\\windows\\ccm\\",
-    "d:\\backups\\",
     "/usr/bin/",
     "/usr/local/bin/"
   ],
@@ -48,11 +47,15 @@
     "svc_intune": {
       "note": "Endpoint management. Provisions workstations and sets local group membership during onboarding.",
       "covers": ["account_manipulation"],
+      "hosts": ["WKSTN-"],
+      "groups": ["administrators"],
       "max_privilege": "local"
     },
     "svc_veeam": {
       "note": "Backup service. Archives file shares to the backup volume nightly.",
       "covers": ["data_staging"],
+      "hosts": ["SRV-BACKUP-"],
+      "archive_destinations": ["d:\\backups\\"],
       "max_privilege": "none"
     },
     "svc_build": {
@@ -61,7 +64,6 @@
     },
     "svc_helpdesk": {
       "note": "Helpdesk automation. Resets passwords and unlocks accounts. NOT permitted to change domain group membership.",
-      "covers": ["account_manipulation"],
       "max_privilege": "local"
     },
     "system": {
@@ -73,7 +75,6 @@
   "privileged_admins": {
     "p.almeida-adm": {
       "note": "Platform team. Authorised for scheduled maintenance on application servers.",
-      "covers": ["persistence"],
       "max_privilege": "local"
     }
   },
@@ -84,7 +85,16 @@
       "hostname_prefix": "WKSTN-RT-",
       "note": "Red team range. Offensive tooling here is expected and covered by a standing rules-of-engagement document.",
       "authorised_by": "Head of Security",
-      "covers": ["*"]
+      "covers": [
+        "credential_dumping",
+        "encoded_command",
+        "kerberoasting",
+        "lolbin_abuse",
+        "masquerading",
+        "password_spray",
+        "suspicious_execution_path",
+        "suspicious_parent_child"
+      ]
     }
   ],
 
@@ -168,7 +178,9 @@
       "name": "PatchWindow-Mar2026",
       "note": "Approved monthly patching window for application servers.",
       "approved_by": "Change Advisory Board",
-      "covers": ["persistence"]
+      "covers": ["persistence"],
+      "hosts": ["SRV-APP-"],
+      "accounts": ["p.almeida-adm"]
     }
   ]
 }
