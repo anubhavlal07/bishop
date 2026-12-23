@@ -5,7 +5,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=next.js&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-supervisor%20%2B%20HITL-1C3C3C)
 ![ATT&CK v17.1](https://img.shields.io/badge/ATT%26CK-v17.1-B02A37)
-![tests](https://img.shields.io/badge/tests-1578%20passing-16a34a)
+![tests](https://img.shields.io/badge/tests-1642%20passing-16a34a)
 ![bring your own key](https://img.shields.io/badge/model-bring%20your%20own%20key-8b5cf6)
 
 An **autonomous SOC analyst** built on **LangGraph** — and a study in what it takes to let a
@@ -145,11 +145,13 @@ flowchart LR
 
   V --> B{"benign_true_positive?"}
   B -->|"no mitigating detector"| E
-  B -->|"grounded"| OK2["stands"]
+  B -->|"grounded"| C{"every finding<br/>accounted for?"}
 
   V --> FP{"false_positive?"}
   FP -->|"nothing examined it"| E
-  FP -->|"a detector looked"| OK3["stands"]
+  FP -->|"a detector looked"| C
+  C -->|"no"| E
+  C -->|"yes"| OK2["stands"]
 
   style E fill:#e3b341,color:#0b0d10
 ```
@@ -157,6 +159,13 @@ flowchart LR
 The third arm is the one a held-out set found: closing a ticket is a claim that *someone
 looked*. When every detector returned "nothing to work with", Bishop was reading **nobody
 checked** as **nothing to find**.
+
+Closing an alert also needs every fired detector to be accounted for, on the alert it fired on,
+whether or not the model cited it. A signature says who built a binary, not what it was told to
+do, so it cannot explain a LOLBin with hostile arguments. A sanctioned destination explains only
+the traffic to that destination, a scanner only its own source address, and an account only the
+detectors listed under `covers` in the environment policy. A prompt-injection finding is never
+accounted for. The rule lives in `src/bishop/graph/grounding.py`.
 
 **Untrusted data flow** — where attacker text is allowed to go:
 

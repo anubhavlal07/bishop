@@ -25,6 +25,7 @@ from langchain_core.runnables import RunnableConfig
 
 from bishop.attck import atlas_for_signals, load_catalogue, validate_techniques
 from bishop.audit import AuditAction
+from bishop.graph.grounding import uncovered_detectors
 from bishop.graph.prompts import SYNTHESIS_SCHEMA, build_synthesis_prompt
 from bishop.graph.runtime import get_runtime
 from bishop.graph.state import BishopState
@@ -205,6 +206,7 @@ def synthesis(state: BishopState, config: Optional[RunnableConfig] = None) -> di
         fired=fired,
         mitigating=[r for r in results if r.fired and r.mitigating],
         examined=_accusatory_examination(reports),
+        uncovered=uncovered_detectors(state.get("alerts") or []),
         injections=injections,
         threshold=runtime.settings.escalation_threshold,
         catalogue=catalogue,
@@ -251,6 +253,7 @@ def _build_verdict(
     fired: list[DetectorResult],
     mitigating: list[DetectorResult],
     examined: list[str],
+    uncovered: list[str],
     injections: list[Evidence],
     threshold: float,
     catalogue,
@@ -287,6 +290,18 @@ def _build_verdict(
             "no detector had anything to work with on this alert, so there is no basis "
             "for closing it. Bishop has no coverage for what this alert describes; that "
             "is a gap in Bishop, not evidence that the alert is benign."
+        )
+        confidence = min(confidence, threshold)
+
+    if label in {VerdictLabel.FALSE_POSITIVE, VerdictLabel.BENIGN_TRUE_POSITIVE} and (
+        uncovered or injections
+    ):
+        gaps = [*uncovered, *(["a prompt-injection attempt"] if injections else [])]
+        label = VerdictLabel.ESCALATE
+        escalation_reason = (
+            f"the model proposed closing this alert, but the context found does not account "
+            f"for {', '.join(gaps)}. Bishop does not clear an alert while a finding is "
+            f"left unexplained."
         )
         confidence = min(confidence, threshold)
 

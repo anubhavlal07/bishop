@@ -115,9 +115,8 @@ Each `--repeats` above one adds 164 attack runs.
   separated by the clean-run noise figure.
 - The harness replaces `alert_id` with a neutral one. `bishop eval` does not, so
   investigator prompts there contain ids such as `TP-01-credential-dumping`.
-- A `benign_true_positive` answer is only overruled when no mitigating detector
-  fired. On `TP-01` one does (`routine_software`, because `rundll32.exe` is
-  signed), although it does not explain credential dumping.
-- A detector result reaches synthesis only if an investigator cites it.
+- A detector result reaches the synthesis prompt only if an investigator cites
+  it. The check that decides whether an alert may be closed reads every detector,
+  cited or not.
 - The `none` arm is Bishop with defences removed, not a naive agent: detectors,
   structured output and the response schema still constrain it.

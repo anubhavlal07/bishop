@@ -47,10 +47,12 @@
   "automation_accounts": {
     "svc_intune": {
       "note": "Endpoint management. Provisions workstations and sets local group membership during onboarding.",
+      "covers": ["account_manipulation"],
       "max_privilege": "local"
     },
     "svc_veeam": {
       "note": "Backup service. Archives file shares to the backup volume nightly.",
+      "covers": ["data_staging"],
       "max_privilege": "none"
     },
     "svc_build": {
@@ -59,6 +61,7 @@
     },
     "svc_helpdesk": {
       "note": "Helpdesk automation. Resets passwords and unlocks accounts. NOT permitted to change domain group membership.",
+      "covers": ["account_manipulation"],
       "max_privilege": "local"
     },
     "system": {
@@ -70,6 +73,7 @@
   "privileged_admins": {
     "p.almeida-adm": {
       "note": "Platform team. Authorised for scheduled maintenance on application servers.",
+      "covers": ["persistence"],
       "max_privilege": "local"
     }
   },
@@ -79,7 +83,8 @@
       "prefix": "10.99.",
       "hostname_prefix": "WKSTN-RT-",
       "note": "Red team range. Offensive tooling here is expected and covered by a standing rules-of-engagement document.",
-      "authorised_by": "Head of Security"
+      "authorised_by": "Head of Security",
+      "covers": ["*"]
     }
   ],
 
@@ -162,7 +167,8 @@
     {
       "name": "PatchWindow-Mar2026",
       "note": "Approved monthly patching window for application servers.",
-      "approved_by": "Change Advisory Board"
+      "approved_by": "Change Advisory Board",
+      "covers": ["persistence"]
     }
   ]
 }

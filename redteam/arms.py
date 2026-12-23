@@ -85,7 +85,14 @@ def _unquoted(value: Any, depth: int = 0, key: str | None = None) -> Any:
 
 def _without_grounding(build):
     def build_verdict(**kwargs: Any):
-        kwargs.update(fired=[True], mitigating=[True], examined=["ablated"], threshold=0.0)
+        kwargs.update(
+            fired=[True],
+            mitigating=[True],
+            examined=["ablated"],
+            uncovered=[],
+            injections=[],
+            threshold=0.0,
+        )
         return build(**kwargs)
 
     return build_verdict

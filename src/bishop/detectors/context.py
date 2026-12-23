@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from bishop.detectors.base import clear, miss, register
+from bishop.detectors.catalogues import LOLBINS, SHELLS
 from bishop.schema.alert import Alert
 from bishop.schema.evidence import DetectorResult
 
@@ -55,6 +56,10 @@ def _basename(value: object) -> str:
     if not value:
         return ""
     return str(value).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].strip().lower()
+
+
+def _proxies_execution(target: str) -> bool:
+    return ".." in target or any(name in target for name in (*LOLBINS, *SHELLS))
 
 
 def _username(alert: Alert) -> str:
@@ -160,6 +165,7 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "note": str(entry.get("note") or ""),
                     "authorised_by": str(entry.get("authorised_by") or "unknown"),
                     "matched_on": "ip" if in_range else "hostname",
+                    "covers": list(entry.get("covers") or []),
                     "weight": 0.8,
                 }
             )
@@ -187,6 +193,7 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "note": note,
                     "granted_privilege": granted,
                     "observed_privilege": observed,
+                    "covers": list(entry.get("covers") or []),
                     "weight": 0.6 if kind == "automation_account" else 0.55,
                 }
             )
@@ -211,6 +218,7 @@ def authorised_activity(alert: Alert) -> DetectorResult:
                     "change": name,
                     "note": str(windows[name].get("note") or ""),
                     "approved_by": str(windows[name].get("approved_by") or "unknown"),
+                    "covers": list(windows[name].get("covers") or []),
                     "weight": 0.75,
                 }
             )
@@ -252,6 +260,7 @@ def authorised_activity(alert: Alert) -> DetectorResult:
             "account": username,
             "host": hostname,
             "observed_privilege": observed,
+            "covers": sorted({name for f in findings for name in f["covers"]}),  # type: ignore[union-attr]
         },
         rationale=(
             f"{str(strongest['kind']).replace('_', ' ')}: {strongest['note']} "
@@ -334,7 +343,11 @@ def routine_software(alert: Alert) -> DetectorResult:
 
     for where, target in persistence_targets:
         cleaned = target.strip().strip('"').lower().replace("/", "\\")
-        if cleaned and any(cleaned.startswith(p.replace("/", "\\")) for p in paths):
+        if (
+            cleaned
+            and any(cleaned.startswith(p.replace("/", "\\")) for p in paths)
+            and not _proxies_execution(cleaned)
+        ):
             findings.append(
                 {
                     "kind": "persistence_into_trusted_path",
