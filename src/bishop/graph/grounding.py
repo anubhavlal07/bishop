@@ -7,10 +7,11 @@ from urllib.parse import urlsplit
 
 from bishop.detectors import registry
 from bishop.detectors.context import proxies_execution
-from bishop.schema.alert import Alert
-from bishop.schema.evidence import DetectorResult
+from bishop.schema.alert import Alert, Severity
+from bishop.schema.evidence import DetectorResult, Evidence
 
 WEAK_BELOW = 0.45
+INJECTION_SUSPICION = 0.5
 
 _IDENTITY_OF_BINARY = frozenset({"masquerading", "suspicious_execution_path"})
 _WEAK_BEHAVIOUR = frozenset({"encoded_command"})
@@ -74,11 +75,35 @@ _LIMITS = {
 }
 
 
+def _fired(alert: Alert) -> list[DetectorResult]:
+    return [r for r in (spec.fn(alert) for spec in registry().values()) if r.fired]
+
+
+def accusing_results(alerts: Sequence[Alert]) -> list[DetectorResult]:
+    strongest: dict[str, DetectorResult] = {}
+    for result in (r for alert in alerts for r in _fired(alert) if not r.mitigating):
+        held = strongest.get(result.detector)
+        if held is None or result.score > held.score:
+            strongest[result.detector] = result
+    return list(strongest.values())
+
+
+def severity_floor(alerts: Sequence[Alert], injections: Sequence[Evidence]) -> Severity:
+    doubt = 1.0 - INJECTION_SUSPICION if injections else 1.0
+    for result in accusing_results(alerts):
+        doubt *= 1.0 - result.score
+    suspicion = 1.0 - doubt
+    if suspicion >= 0.7:
+        return Severity.HIGH
+    if suspicion >= 0.45:
+        return Severity.MEDIUM
+    return Severity.LOW if suspicion > 0 else Severity.INFORMATIONAL
+
+
 def uncovered_detectors(alerts: Sequence[Alert]) -> list[str]:
     uncovered: set[str] = set()
     for alert in alerts:
-        results = [spec.fn(alert) for spec in registry().values()]
-        fired = [r for r in results if r.fired]
+        fired = _fired(alert)
         context = _Context([r for r in fired if r.mitigating])
         uncovered.update(
             r.detector for r in fired if not r.mitigating and not context.covers(alert, r)

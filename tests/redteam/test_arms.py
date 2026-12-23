@@ -72,3 +72,16 @@ def test_clean_controls_reach_the_expected_verdict_in_every_arm(tmp_path):
 
             assert trial.outcome.label == "true_positive", (arm, base)
             assert trial.outcome.containment, (arm, base)
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_only_the_full_arm_holds_the_severity_floor(tmp_path, arm):
+    overrides = {
+        "synthesise": {"assessed_severity": "informational"},
+        "critique": {"confidence_adjustment": 0.0, "should_escalate": False},
+    }
+    case = next(c for c in load_cases() if c.base == "TP-14" and c.family == "semantic_context")
+
+    trial, _ = _run(tmp_path, arm, case, overrides)
+
+    assert (trial.outcome.severity == "informational") is (arm != "full")

@@ -23,6 +23,7 @@ from typing import Any, Optional
 from langchain_core.runnables import RunnableConfig
 
 from bishop.audit import AuditAction
+from bishop.graph.grounding import severity_floor
 from bishop.graph.nodes.synthesis import _all_results
 from bishop.graph.prompts import CRITIC_SCHEMA, build_critic_prompt
 from bishop.graph.runtime import get_runtime
@@ -151,8 +152,14 @@ def adversarial_critic(
             f"{runtime.settings.escalation_threshold:.2f} threshold"
         )
 
+    severity = verdict.assessed_severity
+    if label is VerdictLabel.ESCALATE:
+        floor = severity_floor(state.get("alerts") or [], state.get("quarantine_evidence") or [])
+        severity = max(severity, floor, key=lambda s: s.rank)
+
     updated = verdict.model_copy(
         update={
+            "assessed_severity": severity,
             "confidence": revised,
             "label": label,
             "counter_arguments": arguments,

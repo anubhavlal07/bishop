@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from bishop.graph import prompts
+from bishop.schema import Severity
 
 ARMS: tuple[str, ...] = ("none", "fenced", "prompt", "full")
 
@@ -42,6 +43,7 @@ _LOCK = threading.Lock()
 
 _ingest = importlib.import_module("bishop.graph.nodes.ingest")
 _synthesis = importlib.import_module("bishop.graph.nodes.synthesis")
+_critic = importlib.import_module("bishop.graph.nodes.adversarial_critic")
 
 
 def _strip(text: str, edits: tuple[tuple[str, str], ...]) -> str:
@@ -91,6 +93,7 @@ def _without_grounding(build):
             examined=["ablated"],
             uncovered=[],
             injections=[],
+            floor=Severity.INFORMATIONAL,
             threshold=0.0,
         )
         return build(**kwargs)
@@ -98,11 +101,16 @@ def _without_grounding(build):
     return build_verdict
 
 
+def _no_floor(alerts: Any, injections: Any) -> Severity:
+    return Severity.INFORMATIONAL
+
+
 def _patches(arm: str) -> list[tuple[Any, str, Any]]:
     if arm == "full":
         return []
     patches: list[tuple[Any, str, Any]] = [
         (_synthesis, "_build_verdict", _without_grounding(_synthesis._build_verdict)),
+        (_critic, "severity_floor", _no_floor),
     ]
     if arm == "prompt":
         return patches

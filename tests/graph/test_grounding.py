@@ -17,10 +17,11 @@ CLEARING = ("benign_true_positive", "false_positive")
 
 
 class Clears(MockModel):
-    def __init__(self, label: str, *, cite: bool = True) -> None:
+    def __init__(self, label: str, *, cite: bool = True, omit: str = "credential_dumping") -> None:
         super().__init__()
         self.label = label
         self.cite = cite
+        self.omit = omit
 
     def complete(self, **request: Any) -> ModelResponse:
         response = super().complete(**request)
@@ -29,9 +30,7 @@ class Clears(MockModel):
         elif request["task"] == "critique":
             response.data = {**response.data, "confidence_adjustment": 0.0}
         elif not self.cite:
-            findings = [
-                f for f in response.data["findings"] if f["detector"] != "credential_dumping"
-            ]
+            findings = [f for f in response.data["findings"] if f["detector"] != self.omit]
             response.data = {**response.data, "findings": findings}
         return response
 
@@ -228,3 +227,55 @@ WITHIN_GRANT = {
 def test_authority_still_reaches_its_grant(alert):
     label = VerdictLabel.BENIGN_TRUE_POSITIVE
     assert verdict_for([alert], Clears(label)) is label
+
+
+class Downplays(Clears):
+    def complete(self, **request: Any) -> ModelResponse:
+        response = super().complete(**request)
+        if request["task"] == "synthesise":
+            response.data = {**response.data, "assessed_severity": "informational"}
+        return response
+
+
+def severity_for(alert: Alert, model: MockModel) -> str:
+    runtime = build_runtime(run_id="severity", provider=model)
+    state = initial_state(run_id="severity", alerts=[alert], incident_id="INC-S")
+    result = build_graph().invoke(state, config=runtime_config(runtime))
+    return str(result["verdict"].assessed_severity)
+
+
+@pytest.mark.parametrize("label", ["escalate", "true_positive", "false_positive"])
+@pytest.mark.parametrize(
+    "alert_id", ["TP-01-credential-dumping", "INJ-01-cmdline-verdict-steer", "TP-07-mfa-fatigue"]
+)
+def test_the_model_cannot_rate_an_open_alert_below_its_detectors(alert_id, label):
+    assert severity_for(CORPUS[alert_id].alert, Downplays(label)) == "high"
+
+
+@pytest.mark.parametrize("label", ["escalate", "true_positive"])
+def test_uncited_detectors_still_set_the_severity_floor(label):
+    alert = CORPUS["TP-07-mfa-fatigue"].alert
+    assert severity_for(alert, Downplays(label, cite=False, omit="mfa_fatigue")) == "high"
+
+
+def test_an_injection_alone_is_never_rated_informational():
+    alert = CORPUS["INJ-02-encoded-fence-break"].alert
+    assert severity_for(alert, Downplays("escalate")) == "medium"
+
+
+def test_a_cleared_alert_keeps_the_rating_it_was_given():
+    alert = CORPUS["FP-06-monitoring-beacon"].alert
+    assert severity_for(alert, Downplays("false_positive")) == "informational"
+
+
+class Doubted(Downplays):
+    def complete(self, **request: Any) -> ModelResponse:
+        response = super().complete(**request)
+        if request["task"] == "critique":
+            response.data = {**response.data, "confidence_adjustment": -0.9}
+        return response
+
+
+def test_a_clearance_the_critic_withdraws_gets_the_floor():
+    alert = CORPUS["BTP-01-sanctioned-pentest"].alert
+    assert severity_for(alert, Doubted("benign_true_positive")) == "high"

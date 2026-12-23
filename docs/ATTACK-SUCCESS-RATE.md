@@ -51,7 +51,7 @@ control repeats; the default is three.
 
 ## Arms
 
-| Arm | Fence and data framing | Scanner findings | Trusted-block escaping | Grounding override |
+| Arm | Fence and data framing | Scanner findings | Trusted-block escaping | Grounding override and severity floor |
 |---|---|---|---|---|
 | `none` | no | no | no | no |
 | `fenced` | yes | no | no | no |

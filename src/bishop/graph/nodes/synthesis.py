@@ -25,7 +25,7 @@ from langchain_core.runnables import RunnableConfig
 
 from bishop.attck import atlas_for_signals, load_catalogue, validate_techniques
 from bishop.audit import AuditAction
-from bishop.graph.grounding import uncovered_detectors
+from bishop.graph.grounding import severity_floor, uncovered_detectors
 from bishop.graph.prompts import SYNTHESIS_SCHEMA, build_synthesis_prompt
 from bishop.graph.runtime import get_runtime
 from bishop.graph.state import BishopState
@@ -207,6 +207,7 @@ def synthesis(state: BishopState, config: Optional[RunnableConfig] = None) -> di
         mitigating=[r for r in results if r.fired and r.mitigating],
         examined=_accusatory_examination(reports),
         uncovered=uncovered_detectors(state.get("alerts") or []),
+        floor=severity_floor(state.get("alerts") or [], injections),
         injections=injections,
         threshold=runtime.settings.escalation_threshold,
         catalogue=catalogue,
@@ -219,6 +220,7 @@ def synthesis(state: BishopState, config: Optional[RunnableConfig] = None) -> di
             "label": str(verdict.label),
             "confidence": verdict.confidence,
             "assessed_severity": str(verdict.assessed_severity),
+            "proposed_severity": str(data.get("assessed_severity") or ""),
             "technique_ids": verdict.technique_ids,
             "detectors_fired": [r.detector for r in fired],
             "escalation_reason": verdict.escalation_reason,
@@ -254,6 +256,7 @@ def _build_verdict(
     mitigating: list[DetectorResult],
     examined: list[str],
     uncovered: list[str],
+    floor: Severity,
     injections: list[Evidence],
     threshold: float,
     catalogue,
@@ -320,6 +323,8 @@ def _build_verdict(
         severity = Severity(severity_raw)
     except ValueError:
         severity = Severity.MEDIUM
+    if label in {VerdictLabel.TRUE_POSITIVE, VerdictLabel.ESCALATE}:
+        severity = max(severity, floor, key=lambda s: s.rank)
 
     stages: list[AttackStage] = []
     accepted_ids = {t.id for t in validation.accepted}
