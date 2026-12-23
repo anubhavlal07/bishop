@@ -26,6 +26,7 @@ from bishop.graph.containment import (
     load_egress_policy,
     observed_destinations,
 )
+from bishop.graph.grounding import accusing_results
 from bishop.graph.nodes.synthesis import _all_results
 from bishop.graph.prompts import INCIDENT_ALIAS, RESPONSE_SCHEMA, build_response_prompt
 from bishop.graph.runtime import get_runtime
@@ -211,6 +212,8 @@ def response_planner(state: BishopState, config: Optional[RunnableConfig] = None
         return {"response_plan": plan}
 
     results = _all_results(state.get("reports") or [])
+    cited = {r.detector for r in results}
+    results += [r for r in accusing_results(alerts) if r.detector not in cited]
     device = next((a.device for a in alerts if a.device), None)
     principal = next((a.principal for a in alerts if a.principal), None)
     c2 = _first_indicator(results)

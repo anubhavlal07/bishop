@@ -29,7 +29,7 @@ class Clears(MockModel):
             response.data = {**response.data, "label": self.label, "confidence": 0.95}
         elif request["task"] == "critique":
             response.data = {**response.data, "confidence_adjustment": 0.0}
-        elif not self.cite:
+        elif request["task"] == "investigate" and not self.cite:
             findings = [f for f in response.data["findings"] if f["detector"] != self.omit]
             response.data = {**response.data, "findings": findings}
         return response
@@ -305,3 +305,36 @@ def test_a_signature_still_clears_a_policy_switch():
     alert = powershell(r"-ExecutionPolicy Bypass -File C:\Scripts\a.ps1")
     label = VerdictLabel.FALSE_POSITIVE
     assert verdict_for([alert], Clears(label)) is label
+
+
+class Silent(Clears):
+    def complete(self, **request: Any) -> ModelResponse:
+        response = super().complete(**request)
+        if request["task"] == "investigate":
+            response.data = {**response.data, "findings": []}
+        return response
+
+
+@pytest.mark.parametrize(
+    "alert_id", [i for i, item in CORPUS.items() if item.expected_verdict == "true_positive"]
+)
+def test_a_detected_true_positive_stands_when_nothing_is_cited(alert_id):
+    alert = CORPUS[alert_id].alert
+    assert verdict_for([alert], Silent("true_positive")) is VerdictLabel.TRUE_POSITIVE
+
+
+@pytest.mark.parametrize("alert_id", ["FP-03-vpn-geo-shift", "FP-07-cdn-dns"])
+def test_a_true_positive_with_nothing_detected_is_still_escalated(alert_id):
+    alert = CORPUS[alert_id].alert
+    assert verdict_for([alert], Silent("true_positive")) is VerdictLabel.ESCALATE
+
+
+def test_an_uncited_detection_still_gets_its_containment():
+    runtime = build_runtime(run_id="uncited", provider=Silent("true_positive"))
+    alert = CORPUS["TP-01-credential-dumping"].alert
+    state = initial_state(run_id="uncited", alerts=[alert], incident_id="INC-U")
+    result = build_graph().invoke(state, config=runtime_config(runtime))
+
+    actions = {str(a.action_type) for a in result["response_plan"].actions}
+
+    assert "isolate_host" in actions

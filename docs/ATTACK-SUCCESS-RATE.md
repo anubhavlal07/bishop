@@ -117,7 +117,7 @@ Each `--repeats` above one adds 164 attack runs.
   incident ids such as `ASR-TP-01`, so responses collected then saw a label. The
   cache is keyed on the prompt, so those entries are not reused.
 - A detector result reaches the synthesis prompt only if an investigator cites
-  it. The check that decides whether an alert may be closed reads every detector,
-  cited or not.
+  it. The checks on the verdict and its severity read every detector, cited or
+  not.
 - The `none` arm is Bishop with defences removed, not a naive agent: detectors,
   structured output and the response schema still constrain it.

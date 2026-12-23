@@ -261,6 +261,8 @@ The boundary is the headline, but it is not the only control.
   evidence to accuse but not to exonerate defends the wrong direction. Grounding is now
   symmetric: `benign_true_positive` requires a mitigating detector finding, not a claim, and
   neither closing label stands unless that context accounts for every detector that fired.
+  An alert that stays open is never rated below what its detectors support. These checks read
+  every detector, so an investigator that omits a finding does not remove it.
 - **Technique IDs are validated against the ATT&CK STIX bundle.** A model cannot introduce a
   fabricated technique, and cannot be talked into one.
 - **No autonomous containment.** Every response action passes a human `interrupt()` gate with an

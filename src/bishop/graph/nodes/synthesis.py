@@ -25,7 +25,7 @@ from langchain_core.runnables import RunnableConfig
 
 from bishop.attck import atlas_for_signals, load_catalogue, validate_techniques
 from bishop.audit import AuditAction
-from bishop.graph.grounding import severity_floor, uncovered_detectors
+from bishop.graph.grounding import accusing_results, severity_floor, uncovered_detectors
 from bishop.graph.prompts import SYNTHESIS_SCHEMA, build_synthesis_prompt
 from bishop.graph.runtime import get_runtime
 from bishop.graph.state import BishopState
@@ -200,10 +200,11 @@ def synthesis(state: BishopState, config: Optional[RunnableConfig] = None) -> di
             },
         )
 
+    measured = accusing_results(state.get("alerts") or [])
     verdict = _build_verdict(
         data=data,
         validation=validation,
-        fired=fired,
+        fired=measured,
         mitigating=[r for r in results if r.fired and r.mitigating],
         examined=_accusatory_examination(reports),
         uncovered=uncovered_detectors(state.get("alerts") or []),
@@ -222,7 +223,7 @@ def synthesis(state: BishopState, config: Optional[RunnableConfig] = None) -> di
             "assessed_severity": str(verdict.assessed_severity),
             "proposed_severity": str(data.get("assessed_severity") or ""),
             "technique_ids": verdict.technique_ids,
-            "detectors_fired": [r.detector for r in fired],
+            "detectors_fired": [r.detector for r in measured],
             "escalation_reason": verdict.escalation_reason,
         },
     )
