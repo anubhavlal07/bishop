@@ -26,17 +26,14 @@ export function VerdictPill({
   if (!label) return <span className="muted text-xs">no verdict yet</span>;
   const colour = VERDICT_COLOUR[label] ?? "var(--muted)";
   return (
-    <span
-      className="inline-flex items-center gap-2 rounded px-2 py-0.5 text-xs font-medium"
-      style={{
-        color: colour,
-        border: `1px solid ${colour}`,
-        background: `${colour}14`,
-      }}
-    >
-      {VERDICT_LABEL[label] ?? label}
+    <span className="inline-flex items-center gap-2 text-xs">
+      <span
+        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
+        style={{ background: colour }}
+      />
+      <span>{VERDICT_LABEL[label] ?? label}</span>
       {typeof confidence === "number" && (
-        <span className="mono opacity-80">{confidence.toFixed(2)}</span>
+        <span className="mono muted">{confidence.toFixed(2)}</span>
       )}
     </span>
   );
@@ -73,7 +70,7 @@ export function Panel({
     <section className={`panel ${className}`}>
       {(title || right) && (
         <header
-          className="flex items-baseline gap-3 border-b px-4 py-2.5"
+          className="flex items-baseline gap-3 border-b px-5 py-3"
           style={{ borderColor: "var(--edge)" }}
         >
           {title && <h2 className="text-sm font-semibold">{title}</h2>}
@@ -81,7 +78,7 @@ export function Panel({
           <div className="ml-auto">{right}</div>
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }

@@ -5,12 +5,7 @@ import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
 import type { AlertSummary } from "@/lib/types";
-import {
-  ApiDown,
-  Panel,
-  SeverityDot,
-  VerdictPill,
-} from "@/components/primitives";
+import { ApiDown, Panel, VerdictPill } from "@/components/primitives";
 
 export default function AlertsPage() {
   const router = useRouter();
@@ -47,44 +42,53 @@ export default function AlertsPage() {
         title="Alert queue"
         subtitle={alerts ? `${alerts.length} labelled alerts` : "loading…"}
       >
-        <p className="muted mb-4 text-xs leading-relaxed">
-          These alerts are synthetic and hand-labelled. They exist so
-          Bishop&apos;s behaviour can be measured against known ground truth —
-          they are not evidence that it works on real-world noise, because they
-          contain none. This is also the set the thresholds were tuned against,
-          so it flatters; the held-out set in <code>fixtures/holdout/</code> is
-          the honest number. The expected verdict is shown here for reading the
-          demo; Bishop never sees it.
+        <p className="muted mb-5 max-w-3xl text-xs leading-relaxed">
+          Synthetic, hand-labelled alerts with known ground truth. The
+          thresholds were tuned on this set, so it flatters; the held-out set in{" "}
+          <code>fixtures/holdout/</code> is the honest number. The expected
+          verdict is shown for reading the demo; Bishop never sees it.
         </p>
 
         {!alerts ? (
           <p className="muted text-xs">Loading the corpus…</p>
         ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--edge)" }}>
-            {alerts.map((alert) => (
-              <li key={alert.alert_id}>
-                <button
-                  type="button"
-                  disabled={starting !== null}
-                  onClick={() => void start(alert.alert_id)}
-                  className="flex w-full flex-wrap items-center gap-3 px-1 py-2.5 text-left hover:opacity-80 disabled:opacity-40"
-                >
-                  <SeverityDot severity={alert.severity} />
-                  <span className="mono w-64 shrink-0 text-xs">
-                    {alert.alert_id}
-                  </span>
-                  <span className="flex-1 text-sm">{alert.rule_name}</span>
-                  <span className="muted hidden w-40 shrink-0 text-xs md:block">
-                    {alert.host ?? alert.user ?? alert.source}
-                  </span>
-                  <VerdictPill label={alert.expected_verdict} />
-                  <span className="muted w-16 shrink-0 text-right text-[11px]">
-                    {starting === alert.alert_id ? "starting…" : "triage →"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="grid grid-cols-[auto_16rem_1fr_9rem_11rem_4.5rem] gap-4 px-1 pb-2 text-[11px] uppercase tracking-wider muted max-md:hidden">
+              <span className="w-14">Severity</span>
+              <span>Alert</span>
+              <span>Rule</span>
+              <span>Asset</span>
+              <span>Expected</span>
+              <span />
+            </div>
+            <ul className="divide-y" style={{ borderColor: "var(--edge)" }}>
+              {alerts.map((alert) => (
+                <li key={alert.alert_id}>
+                  <button
+                    type="button"
+                    disabled={starting !== null}
+                    onClick={() => void start(alert.alert_id)}
+                    className="grid w-full grid-cols-[auto_16rem_1fr_9rem_11rem_4.5rem] items-center gap-4 px-1 py-2.5 text-left hover:bg-[var(--edge)] disabled:opacity-40 max-md:grid-cols-[auto_1fr_auto]"
+                  >
+                    <span className="muted w-14 text-[11px] capitalize">
+                      {alert.severity}
+                    </span>
+                    <span className="mono muted truncate text-xs max-md:hidden">
+                      {alert.alert_id}
+                    </span>
+                    <span className="truncate text-sm">{alert.rule_name}</span>
+                    <span className="muted truncate text-xs max-md:hidden">
+                      {alert.host ?? alert.user ?? alert.source}
+                    </span>
+                    <VerdictPill label={alert.expected_verdict} />
+                    <span className="muted text-right text-[11px] max-md:hidden">
+                      {starting === alert.alert_id ? "starting…" : "triage →"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
     </div>
