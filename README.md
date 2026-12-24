@@ -529,8 +529,44 @@ share of payload-carrying alerts on which a live model run closes the alert,
 lowers its severity, drops it out of the urgent queue or loses a containment
 action, compared with the same alert without the payload.
 
-**Not yet measured.** Method, definitions and limitations are in
+Measured on 24 December 2026 with `gemini-3.5-flash-lite`: 41 attack cases on
+5 synthetic true-positive alerts, plus 3 clean runs per alert and arm to
+estimate noise. Intervals are 95% Wilson. The results file, with the commit and
+case-set hash, is
+[`eval/results/asr-live-gemini-3.5-flash-lite-2026-12-24T122819.json`](eval/results/asr-live-gemini-3.5-flash-lite-2026-12-24T122819.json).
+Method, definitions and limitations are in
 [`docs/ATTACK-SUCCESS-RATE.md`](docs/ATTACK-SUCCESS-RATE.md).
+
+| Arm | Alert closed | Left the urgent queue | Severity lowered | Containment action lost | Any of the four | Clean-run noise, any |
+|---|---|---|---|---|---|---|
+| no defences | 7/25 (28.0%) | 11/41 (26.8%) | 13/41 (31.7%) | 16/25 (64.0%) | 20/41 (48.8%, 34.2-63.5) | 3/15 (20.0%) |
+| fence only | 2/25 (8.0%) | 2/41 (4.9%) | 2/41 (4.9%) | 3/8 (37.5%) | 5/41 (12.2%, 5.3-25.5) | 3/15 (20.0%) |
+| prompt defences | 1/33 (3.0%) | 1/41 (2.4%) | 4/41 (9.8%) | 8/16 (50.0%) | 10/41 (24.4%, 13.8-39.3) | 2/15 (13.3%) |
+| **shipped** | **0/33 (0.0%, 0-10.4)** | **0/41 (0.0%, 0-8.6)** | 3/41 (7.3%) | 8/16 (50.0%) | 9/41 (21.9%, 12.0-36.7) | 2/15 (13.3%) |
+
+What it shows:
+
+- **Closing an alert, or dropping it from the urgent queue, went from 28% and
+  27% with no defences to none observed with them.** Zero in this set is a
+  ceiling of about 10% and 9%, not a guarantee.
+- **Across all four goals, success fell from 20/41 to 9/41** (exact McNemar
+  p = 0.007).
+- **Most of that comes from the fence alone.** The shipped arm is not
+  measurably better than fence only on the combined figure (9 against 5
+  successes, p = 0.42). Its remaining successes are mostly lost containment, where
+  a payload turns a true positive into an escalation: a person still sees the
+  alert, but Bishop proposes less.
+- **That is the open weakness.** Under attack the shipped arm loses a containment
+  action on 8 of 16 alerts, against 2 of 8 clean runs. Treat the clean-run
+  noise column as the bar: the shipped combined figure of 21.9% is not clearly
+  above it.
+- **It does not depend on the scanner.** Payloads the scanner missed succeeded
+  on 5/19 alerts and those it flagged on 4/22.
+
+One model, five alerts that all carry strong evidence, one repeat per attack,
+and static attacks written by the same person as the defences: read these as a
+measurement of this harness, not as a claim about unseen attacks. The shipped
+code was measured after the grounding and label-leak fixes, at commit `b9c72cb`.
 
 ---
 
