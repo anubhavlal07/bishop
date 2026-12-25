@@ -54,12 +54,9 @@ export function Nav() {
 
   return (
     <header className="border-b" style={{ borderColor: "var(--edge)" }}>
-      <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
+      <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6">
         <Link href="/" className="flex items-baseline gap-2">
-          <span className="text-lg font-semibold tracking-tight">Bishop</span>
-          <span className="muted hidden text-xs sm:inline">
-            investigates and proposes; never contains alone
-          </span>
+          <span className="text-base font-semibold tracking-tight">Bishop</span>
         </Link>
 
         <nav className="flex gap-1">
@@ -69,10 +66,12 @@ export function Nav() {
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded px-3 py-1 text-sm"
+                className="px-3 py-4 text-sm"
                 style={{
-                  background: active ? "var(--edge)" : "transparent",
+                  background: "transparent",
                   color: active ? "var(--text)" : "var(--muted)",
+                  boxShadow: active ? "inset 0 -2px 0 var(--text)" : "none",
+                  borderRadius: 0,
                 }}
               >
                 {link.label}
@@ -89,7 +88,7 @@ export function Nav() {
           ) : health ? (
             <span className="muted flex items-center gap-2">
               {health.deployment?.environment === "production" ? (
-                <span style={{ color: "var(--color-btp)" }}>production</span>
+                <span>production</span>
               ) : (
                 <span title="Laptop defaults: auth optional, CORS open, SQLite.">
                   development
@@ -104,28 +103,19 @@ export function Nav() {
                 title="Change the model, or clear your key"
               >
                 {credentials && credentials.provider !== "mock" ? (
-                  <span style={{ color: "var(--color-btp)" }}>
-                    {credentials.modelId || credentials.provider}
-                  </span>
+                  <span>{credentials.modelId || credentials.provider}</span>
                 ) : health.offline ? (
                   <span title="Detectors, ATT&CK validation, injection scanning and the audit chain are the same code either way. The deterministic model replaces judgement, not detection.">
                     deterministic model
                   </span>
                 ) : (
-                  <span style={{ color: "var(--color-btp)" }}>
-                    {health.model}
-                  </span>
+                  <span>{health.model}</span>
                 )}
               </button>
               {health.deployment && !health.deployment.auth_required && (
                 <>
                   <span>·</span>
-                  <span
-                    style={{ color: "var(--color-escalate)" }}
-                    title="No API keys configured."
-                  >
-                    unauthenticated
-                  </span>
+                  <span title="No API keys configured.">unauthenticated</span>
                 </>
               )}
               <span>·</span>

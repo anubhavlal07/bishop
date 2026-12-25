@@ -265,8 +265,8 @@ export function ProviderSetup({
                 disabled={busy || (selected?.key !== "mock" && !apiKey.trim())}
                 className="rounded px-3 py-1.5 text-sm font-medium"
                 style={{
-                  background: "var(--color-escalate)",
-                  color: "#0b0d10",
+                  background: "var(--text)",
+                  color: "var(--bg)",
                   opacity:
                     busy || (selected?.key !== "mock" && !apiKey.trim())
                       ? 0.5

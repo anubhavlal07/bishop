@@ -20,8 +20,8 @@ function ExecutionLog({ log }: { log: ExecutionRecord[] }) {
         return (
           <li key={record.action_id} className="text-xs">
             <span
-              className="mono rounded px-1.5 py-0.5 text-[10px] uppercase"
-              style={{ color: colour, border: `1px solid ${colour}` }}
+              className="mono text-[10px] uppercase"
+              style={{ color: colour }}
             >
               {refused ? "refused" : "simulated"}
             </span>
@@ -195,12 +195,8 @@ export function RunDetail({ runId }: { runId: string }) {
               <p className="text-xs leading-relaxed">{verdict.rationale}</p>
               {verdict.escalation_reason && (
                 <p
-                  className="mt-2 rounded px-3 py-2 text-xs leading-relaxed"
-                  style={{
-                    color: "var(--color-escalate)",
-                    border: "1px solid var(--color-escalate)",
-                    background: "var(--color-escalate)0f",
-                  }}
+                  className="mt-3 border-l-2 pl-3 text-xs leading-relaxed"
+                  style={{ borderColor: "var(--color-escalate)" }}
                 >
                   Escalated: {verdict.escalation_reason}
                 </p>
